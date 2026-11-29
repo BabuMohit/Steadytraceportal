@@ -1,9 +1,9 @@
 'use strict';
-const assignmentFields = 'id,step_order,title,clinical_framework,template_type,doctor_note,status,is_active,guide_width,opacity';
+const assignmentFields = 'id,step_order,title,clinical_framework,template_type,doctor_note,status,is_active,guide_width,default_opacity';
 const demoQueue = [
-  {id:'a',step_order:1,title:'Wide arc warm-up',clinical_framework:'Guided motor practice',template_type:'stepped',doctor_note:'Follow each arc at a comfortable pace.',status:'completed',is_active:true,guide_width:'wide',opacity:0.8},
-  {id:'b',step_order:2,title:'Leaf outline tracing',clinical_framework:'Visual–motor coordination',template_type:'image',doctor_note:'Trace the leaf outline, pausing at the tip.',status:'in_progress',is_active:true,guide_width:'medium',opacity:0.7},
-  {id:'c',step_order:3,title:'Loop and release',clinical_framework:'Movement sequencing',template_type:'stepped',doctor_note:'Trace each loop once before moving to the next.',status:'pending',is_active:false,guide_width:'wide',opacity:0.6}
+  {id:'a',step_order:1,title:'Wide arc warm-up',clinical_framework:'Guided motor practice',template_type:'stepped',doctor_note:'Follow each arc at a comfortable pace.',status:'completed',is_active:true,guide_width:'wide',default_opacity:0.8},
+  {id:'b',step_order:2,title:'Leaf outline tracing',clinical_framework:'Visual–motor coordination',template_type:'image',doctor_note:'Trace the leaf outline, pausing at the tip.',status:'in_progress',is_active:true,guide_width:'medium',default_opacity:0.7},
+  {id:'c',step_order:3,title:'Loop and release',clinical_framework:'Movement sequencing',template_type:'stepped',doctor_note:'Trace each loop once before moving to the next.',status:'pending',is_active:false,guide_width:'wide',default_opacity:0.6}
 ];
 let queueRows = demoQueue;
 let queueClient = null;
@@ -43,7 +43,7 @@ function drawQueue() {
       <div class="row-controls"><div class="moves"><button data-action="up">Move Up</button><button data-action="down">Move Down</button></div>
       <label><input type="checkbox" data-field="is_active"> Active Today</label>
       <label>Guide Width <select data-field="guide_width"><option value="wide">Wide</option><option value="medium">Medium</option><option value="fine">Fine</option></select></label>
-      <label>Opacity <input type="range" data-field="opacity" min="0.2" max="1" step="0.01"><output></output></label>
+      <label>Opacity <input type="range" data-field="default_opacity" min="0.2" max="1" step="0.01"><output></output></label>
       <button class="delete" data-action="delete">Delete</button></div>`;
     const find = selector=>card.querySelector(selector);
     find('.step').textContent = '#'+row.step_order;
@@ -57,7 +57,7 @@ function drawQueue() {
     find('[data-action=down]').disabled = index === queueRows.length-1;
     find('[type=checkbox]').checked = row.is_active;
     find('select').value = row.guide_width;
-    find('[type=range]').value = row.opacity ?? 1;
+    find('[type=range]').value = row.default_opacity ?? 1;
     find('output').textContent = find('[type=range]').value;
     return card;
   }));
@@ -100,7 +100,7 @@ async function editQueue(event) {
   const moving = action === 'up' || action === 'down';
   if (moving && !neighbor) return;
   if (action === 'delete' && !window.confirm('Delete “'+row.title+'” from this queue?')) return;
-  const value = field === 'is_active' ? control.checked : field === 'opacity' ? Number(control.value) : control.value;
+  const value = field === 'is_active' ? control.checked : field === 'default_opacity' ? Number(control.value) : control.value;
   writing = true;
   revision++;
   const db = queueClient;

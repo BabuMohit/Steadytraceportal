@@ -87,7 +87,7 @@ async function prescribe(event) {
   if (!db && config) {feedback.textContent = 'Reconnect your saved project in Supabase Settings before adding an assignment.';return;}
   const framework = el('preset').value;
   const payload = {patient_code:code,title:framework,clinical_framework:framework,template_type:'stepped',
-    parts_json:selectedParts(),guide_width:el('new-width').value,opacity:Number(el('new-opacity').value),
+    parts_json:selectedParts(),guide_width:el('new-width').value,default_opacity:Number(el('new-opacity').value),
     doctor_note:el('new-note').value.trim(),status:'pending',is_active:true};
   writing = true;
   revision++;
