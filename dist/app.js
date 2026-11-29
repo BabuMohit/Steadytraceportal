@@ -69,10 +69,12 @@ function validate({url,key}) {
   try { anon = JSON.parse(atob(key.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).role === 'anon'; } catch {}
   if (!anon && !/^sb_publishable_[\w-]+$/.test(key)) throw Error('Use an anon or publishable key for this browser connection.');
 }
-async function readProject(config) {
+async function openClient(config) {
   validate(config);
   const {createClient} = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
-  const db = createClient(config.url,config.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  return createClient(config.url,config.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+}
+async function readProject(db) {
   const profile = await db.from('patients').select('patient_code, full_name, age, condition_note').eq('patient_code',code).maybeSingle();
   if (profile.error) throw Error('Could not read patients. Check the URL, key and anonymous read policy.');
   if (!profile.data) throw Error('The fictional rajesh-01 profile is missing or unavailable to this key.');
@@ -86,7 +88,7 @@ async function readProject(config) {
     total = result.count;
     if (!result.data.length) break;
   } while (logs.length < total);
-  return {patient:profile.data,logs};
+  return {patient:profile.data,logs,assignments:await fetchAssignments(db)};
 }
 const dialog = document.querySelector('dialog');
 let config;
@@ -104,12 +106,13 @@ async function connect(save) {
   busy(true);
   status('Checking profile and session access…');
   try {
-    const data = await readProject(draft);
+    const client = await openClient(draft);
+    const data = await readProject(client);
     if (save) {
       localStorage.setItem(storageKey,JSON.stringify(draft));
       config = draft;
       generation++;
-      display(data,'Supabase connected');
+      activateQueue(client,data);
       dialog.close();
     }
     status('Connected · Demo profile and session history are readable.');
@@ -134,12 +137,17 @@ async function restore() {
     if (!config) return;
     el('source').textContent = 'Sample data · Connecting…';
     const version = generation;
-    const data = await readProject(config);
-    if (version === generation) display(data,'Supabase connected');
+    const client = await openClient(config);
+    const data = await readProject(client);
+    if (version === generation) activateQueue(client,data);
   } catch {
-    if (!generation) el('source').textContent = 'Sample data · Connection unavailable';
+    if (!generation) {
+      el('source').textContent = 'Sample data · Connection unavailable';
+      queueMessage('Saved connection failed. Refresh to retry or check Supabase Settings.');
+    }
   }
 }
+initQueue();
 restore();
 // Layered tracing paths echo the motor exercise shown in the session log.
 function drawTrace() {
