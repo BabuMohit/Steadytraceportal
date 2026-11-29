@@ -1,5 +1,5 @@
 'use strict';
-const assignmentFields = 'id,step_order,title,clinical_framework,template_type,doctor_note,status,is_active,guide_width,default_opacity';
+const assignmentFields = 'id,step_order,title,clinical_framework,template_type,doctor_note,status,is_active,guide_width,default_opacity,image_url';
 const demoQueue = [
   {id:'a',step_order:1,title:'Wide arc warm-up',clinical_framework:'Guided motor practice',template_type:'stepped',doctor_note:'Follow each arc at a comfortable pace.',status:'completed',is_active:true,guide_width:'wide',default_opacity:0.8},
   {id:'b',step_order:2,title:'Leaf outline tracing',clinical_framework:'Visual–motor coordination',template_type:'image',doctor_note:'Trace the leaf outline, pausing at the tip.',status:'in_progress',is_active:true,guide_width:'medium',default_opacity:0.7},
@@ -47,6 +47,14 @@ function drawQueue() {
       <button class="delete" data-action="delete">Delete</button></div>`;
     const find = selector=>card.querySelector(selector);
     find('.step').textContent = '#'+row.step_order;
+    if (row.template_type === 'image' && row.image_url) {
+      const thumb = document.createElement('img');
+      thumb.className = 'guide-thumb';
+      thumb.loading = 'lazy';
+      thumb.alt = 'Guide thumbnail for '+row.title;
+      thumb.src = row.image_url;
+      find('.assignment-heading').insertBefore(thumb,find('h3'));
+    }
     find('h3').textContent = row.title;
     find('.framework').textContent = row.clinical_framework || 'Framework unspecified';
     find('.note').textContent = row.doctor_note || 'No doctor note.';

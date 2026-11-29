@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#103e39"><title>SteadyTrace Clinician</title><link rel="stylesheet" href="style.css"><script defer src="queue.js"></script><script defer src="app.js"></script><script defer src="frameworks.js"></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#103e39"><title>SteadyTrace Clinician</title><link rel="stylesheet" href="style.css"><script defer src="queue.js"></script><script defer src="app.js"></script><script defer src="frameworks.js"></script><script defer src="photo.js"></script></head>
 <body><header><nav><a class="brand" href="#overview"><span class="logo" aria-hidden="true">∿</span> SteadyTrace <small>Clinician</small></a><button id="settings"><span aria-hidden="true">⚙</span> Supabase Settings</button></nav></header>
 <main id="overview"><div class="intro"><div><small class="kicker">CLINICIAN WORKSPACE</small><h1>Patient overview</h1></div><span class="source" id="source">Fictional sample data</span></div>
 <section class="profile"><canvas id="trace" aria-hidden="true"></canvas><div class="profileBody"><small class="kicker">DEMO PROFILE CARD</small><h2 id="name">Rajesh Kumar</h2><div class="meta"><code>rajesh-01</code><span id="age"></span></div><p id="condition"></p></div></section>
 <div class="summary"><section class="moods"><small class="kicker">SESSION CHECK-INS</small><h3>Recent moods</h3><div id="recent"></div></section><section class="rec"><small class="kicker">CLINICAL RECOMMENDATION</small><h3 id="advice"></h3><p id="reason"></p></section></div>
 <section class="log composer" aria-labelledby="composer-title">
   <div class="loghead"><h2 id="composer-title">Add Assignment</h2></div>
-  <div class="tabs" role="tablist" aria-label="Assignment type"><button type="button" role="tab" aria-selected="true" id="framework-tab" aria-controls="framework-panel">Clinical Frameworks</button></div>
+  <div class="tabs" role="tablist" aria-label="Assignment type"><button type="button" role="tab" aria-selected="true" id="framework-tab" aria-controls="framework-panel">Clinical Frameworks</button><button type="button" role="tab" aria-selected="false" tabindex="-1" id="photo-tab" aria-controls="photo-panel">Photo-to-AR Guide</button></div>
   <form id="framework-panel" role="tabpanel" aria-labelledby="framework-tab">
     <fieldset id="prescription-fields">
       <label class="full">Framework<select id="preset">
@@ -21,7 +21,24 @@
     <figure><canvas id="parts-preview" width="420" height="594" aria-label="Preview of tracing paths on an A4 page"></canvas><figcaption id="preview-caption"></figcaption></figure>
     <p id="add-status" role="status"></p>
   </form>
-</section><section class="log queue" aria-labelledby="queue-title">
+  <form id="photo-panel" role="tabpanel" aria-labelledby="photo-tab" hidden>
+    <fieldset id="photo-fields">
+      <label>Title<input id="photo-title" value="Custom Photo Outline" required></label>
+      <label>Photo <small>· JPG or PNG</small><input id="photo-file" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" required></label>
+      <label>Detail Threshold <output id="threshold-value">110</output><input id="threshold" type="range" min="10" max="600" value="110"></label>
+      <label>Line Thickness<select id="photo-width"><option value="wide">Wide</option><option value="medium" selected>Medium</option><option value="fine">Fine</option></select></label>
+      <label>Opacity <output id="photo-alpha-value">0.80</output><input type="range" id="photo-alpha" min="0.2" max="1" step="0.01" value="0.8"></label>
+      <label>Doctor Note <small>(optional)</small><textarea id="photo-note" rows="2"></textarea></label>
+      <div><button class="primary" type="submit" id="photo-save" disabled>Save &amp; Push to Glasses</button></div>
+      <p id="photo-status" role="status"></p>
+    </fieldset>
+    <figure class="photo-preview">
+      <div class="sheet"><canvas id="outline" width="630" height="891" aria-label="Processed cyan outline"></canvas><canvas id="strokes" width="630" height="891" aria-label="Draw tracing parts over the outline"></canvas><span id="photo-placeholder">Choose a photo to preview its outline</span></div>
+      <figcaption>A4 guide preview</figcaption>
+      <label class="draw-switch"><input id="draw-parts" type="checkbox" disabled> Draw Stepped Parts</label>
+      <div id="drawing-tools" hidden><span id="part-status" role="status"></span><button type="button" id="undo-part">Undo</button><button type="button" id="clear-parts">Clear</button></div>
+    </figure>
+  </form></section><section class="log queue" aria-labelledby="queue-title">
   <div class="loghead"><h2 id="queue-title">Today's Active Prescription Queue</h2>
     <div class="queue-tools"><label><input type="checkbox" id="live" checked> Live Auto-Refresh (3s)</label><button id="refresh">Refresh</button></div>
   </div>
