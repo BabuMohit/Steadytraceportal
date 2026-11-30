@@ -50,3 +50,5 @@
 .draw-switch,#drawing-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}.draw-switch input{width:auto;margin:0;accent-color:#246b52}
 #drawing-tools button{padding:5px 9px}.guide-thumb{width:44px;height:55px;object-fit:contain;background:#e6e2da;border-radius:4px}
 @media(max-width:650px){#photo-panel{grid-template-columns:1fr;padding:18px}.composer .photo-preview{grid-row:auto}.tabs{gap:16px;padding:0 18px}}
+.mode-buttons{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.mode-buttons [aria-pressed=true]{background:#205a4d;color:white}
+#drawing-tools label{display:flex;align-items:center;gap:6px}#drawing-tools select{width:auto;margin:0}#select-help,#part-status{width:100%;text-align:center;font-size:.88rem}

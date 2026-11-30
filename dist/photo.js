@@ -4,7 +4,8 @@ const outline = el('outline');
 const overlay = el('strokes');
 const photoStatus = el('photo-status');
 let edgeMap = null;
-let strokes = [];
+let paths = [], owners = [];
+let silhouette = false, hovered = -1;
 let activeStroke = null;
 let fileVersion = 0;
 let hasEdges = false;
@@ -31,81 +32,87 @@ assignmentTabs.forEach(tab=>{
   };
 });
 
-function sobelMap(pixels,w,h) {
-  const gray = new Float32Array(w*h);
-  const edges = new Float32Array(w*h);
-  for (let i=0;i<gray.length;i++) {
-    const k=i*4, alpha=pixels[k+3]/255;
-    gray[i]=(0.299*pixels[k]+0.587*pixels[k+1]+0.114*pixels[k+2])*alpha+255*(1-alpha);
-  }
-  for (let y=1;y<h-1;y++) for (let x=1;x<w-1;x++) {
-    const i=y*w+x, top=i-w, bottom=i+w;
-    const gx=gray[top+1]+2*gray[i+1]+gray[bottom+1]-gray[top-1]-2*gray[i-1]-gray[bottom-1];
-    const gy=gray[bottom-1]+2*gray[bottom]+gray[bottom+1]-gray[top-1]-2*gray[top]-gray[top+1];
-    edges[i]=Math.hypot(gx,gy);
-  }
-  return edges;
-}
 function fitPhoto(image) {
   const scale=Math.min((outline.width-24)/image.naturalWidth,(outline.height-24)/image.naturalHeight);
   const canvas=document.createElement('canvas');
-  canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
-  canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  const w=canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+  const h=canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
   const ctx=canvas.getContext('2d');
-  ctx.drawImage(image,0,0,canvas.width,canvas.height);
-  const rgba=ctx.getImageData(0,0,canvas.width,canvas.height).data;
-  return {edges:sobelMap(rgba,canvas.width,canvas.height),width:canvas.width,height:canvas.height};
+  ctx.fillStyle='white';ctx.fillRect(0,0,w,h);ctx.drawImage(image,0,0,w,h);
+  const pixels=ctx.getImageData(0,0,w,h).data;
+  const gray=new Uint8Array(outline.width*outline.height).fill(255);
+  const left=Math.floor((outline.width-w)/2),top=Math.floor((outline.height-h)/2);
+  const light=i=>0.299*pixels[i]+0.587*pixels[i+1]+0.114*pixels[i+2];
+  // Match light-on-dark drawings to the same ink polarity as paper sketches.
+  const border=[];
+  for(let x=0;x<w;x++){border.push(light(4*x),light(4*((h-1)*w+x)));}
+  for(let y=0;y<h;y++){border.push(light(4*y*w),light(4*(y*w+w-1)));}
+  border.sort((a,b)=>a-b);
+  const invert=border[Math.floor(border.length/2)]<115;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const v=light(4*(y*w+x));
+    gray[(top+y)*outline.width+left+x]=invert?255-v:v;
+  }
+  return gray;
 }
-function paintOutline() {
+function strokePath(ctx,path,color,width) {
+  ctx.beginPath();ctx.moveTo(path[0].x,path[0].y);
+  for(let i=1;i<path.length;i++)ctx.lineTo(path[i].x,path[i].y);
+  ctx.lineJoin=ctx.lineCap='round';ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+}
+function renderOutline() {
   const ctx=outline.getContext('2d');
-  const frame=ctx.createImageData(outline.width,outline.height);
-  hasEdges=false;
-  if (edgeMap) {
-    const {edges,width,height}=edgeMap;
-    const left=Math.floor((outline.width-width)/2), top=Math.floor((outline.height-height)/2);
-    const radius={fine:0,medium:1,wide:2}[el('photo-width').value];
-    const threshold=Number(el('threshold').value);
-    for (let y=1;y<height-1;y++) for (let x=1;x<width-1;x++) {
-      if (edges[y*width+x]<threshold) continue;
-      hasEdges=true;
-      for (let dy=-radius;dy<=radius;dy++) for (let dx=-radius;dx<=radius;dx++) {
-        if (dx*dx+dy*dy>radius*radius) continue;
-        const k=4*((top+y+dy)*outline.width+left+x+dx);
-        frame.data[k+1]=240;frame.data[k+2]=255;frame.data[k+3]=255;
-      }
-    }
+  ctx.clearRect(0,0,outline.width,outline.height);
+  const width={wide:6,medium:3,fine:1.5}[el('photo-width').value];
+  paths.forEach(path=>strokePath(ctx,path,'#00F0FF',width));
+  const frame=ctx.getImageData(0,0,outline.width,outline.height);
+  for(let i=0;i<frame.data.length;i+=4) {
+    const on=frame.data[i+3]>=80;
+    frame.data[i]=0;frame.data[i+1]=on?240:0;frame.data[i+2]=frame.data[i+3]=on?255:0;
   }
   ctx.putImageData(frame,0,0);
-  el('threshold-value').textContent=el('threshold').value;
   updateDrawing();
 }
+function paintOutline() {
+  const threshold=el('threshold');
+  const level=(Number(threshold.value)-Number(threshold.min))/(Number(threshold.max)-Number(threshold.min));
+  paths=edgeMap?extractLines(edgeMap,outline.width,outline.height,level,silhouette):[];
+  owners=paths.map(()=>-1);hovered=-1;activeStroke=null;
+  hasEdges=paths.length>0;
+  el('threshold-value').textContent=threshold.value;
+  renderOutline();
+}
+const partColors=['#116c52','#7944aa','#b1511c','#285dab'];
 function updateDrawing() {
   const drawing=el('draw-parts').checked;
-  overlay.classList.toggle('drawing',drawing && !!edgeMap && !savingPhoto);
+  const selected=Number(el('active-part').value);
+  overlay.classList.toggle('drawing',drawing && hasEdges && !savingPhoto);
   el('drawing-tools').hidden=!drawing;
-  el('undo-part').disabled=el('clear-parts').disabled=!strokes.length || savingPhoto || !!activeStroke;
+  el('active-part').disabled=savingPhoto;
+  el('clear-part').disabled=savingPhoto || !owners.includes(selected);
+  el('clear-parts').disabled=savingPhoto || !owners.some(v=>v>=0);
   el('draw-parts').disabled=!edgeMap || savingPhoto;
-  el('photo-save').disabled=savingPhoto || !!activeStroke || !(hasEdges || (drawing && strokes.length));
-  el('part-status').textContent=strokes.length===4?'4 of 4 parts drawn':'Draw Part '+(strokes.length+1)+' of 4';
+  el('photo-save').disabled=savingPhoto || !!activeStroke || !hasEdges || (drawing && !owners.some(v=>v>=0));
+  const count=owners.filter(v=>v===selected).length;
+  el('part-status').textContent='Part '+(selected+1)+' · '+count+' selected '+(count===1?'line':'lines');
+  el('active-part').style.color=partColors[selected];
   const ctx=overlay.getContext('2d');
   ctx.clearRect(0,0,overlay.width,overlay.height);
-  if (!drawing) return;
-  const paths=activeStroke ? [...strokes,activeStroke.points] : strokes;
-  paths.forEach((points,index)=>{
-    const color=['#0f504a','#5d4786','#97501b','#1b568f'][index];
-    ctx.strokeStyle=color;ctx.lineWidth=4;ctx.lineJoin=ctx.lineCap='round';
-    ctx.beginPath();
-    points.forEach(({x,y},i)=>ctx[i?'lineTo':'moveTo'](x*overlay.width,y*overlay.height));
-    ctx.stroke();
-    const x=Math.max(16,Math.min(overlay.width-16,points[0].x*overlay.width));
-    const y=Math.max(16,Math.min(overlay.height-16,points[0].y*overlay.height));
-    ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,15,0,2*Math.PI);ctx.fill();
-    ctx.fillStyle='white';ctx.font='bold 21px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(index+1),x,y);
+  if(!drawing)return;
+  paths.forEach((path,i)=>{
+    if(owners[i]>=0)strokePath(ctx,path,partColors[owners[i]],4);
+    if(i===hovered)strokePath(ctx,path,'rgba(25,65,78,.55)',7);
   });
+  if(activeStroke){
+    const {start,end}=activeStroke;
+    ctx.fillStyle='rgba(27,83,72,.10)';ctx.strokeStyle='#235c50';ctx.lineWidth=2;
+    ctx.fillRect(start.x,start.y,end.x-start.x,end.y-start.y);
+    ctx.strokeRect(start.x,start.y,end.x-start.x,end.y-start.y);
+  }
 }
 async function loadPhoto() {
   const version=++fileVersion;
-  edgeMap=null;strokes=[];activeStroke=null;
+  edgeMap=null;activeStroke=null;
   el('photo-placeholder').hidden=false;
   el('draw-parts').checked=false;
   photoStatus.textContent='';
@@ -123,43 +130,84 @@ async function loadPhoto() {
     edgeMap=fitPhoto(image);
     el('photo-placeholder').hidden=true;
     paintOutline();
-    if (!hasEdges) photoStatus.textContent='No edges at this threshold. Lower it or draw stepped parts.';
+    if (!hasEdges) photoStatus.textContent='No edges at this threshold. Lower the threshold or choose another image.';
   } catch (err) {
     if (version===fileVersion) photoStatus.textContent=err.message || 'Could not decode the image.';
   } finally {URL.revokeObjectURL(url);}
 }
-function addPoint(event) {
-  const rect=overlay.getBoundingClientRect();
-  const clamp=n=>Math.max(0,Math.min(1,Number(n.toFixed(5))));
-  const point={x:clamp((event.clientX-rect.left)/rect.width),y:clamp((event.clientY-rect.top)/rect.height)};
-  const previous=activeStroke.points.at(-1);
-  if (!previous || previous.x!==point.x || previous.y!==point.y) activeStroke.points.push(point);
+function canvasPoint(e){
+  const r=overlay.getBoundingClientRect();
+  return {x:Math.max(0,Math.min(overlay.width,(e.clientX-r.left)*overlay.width/r.width)),
+    y:Math.max(0,Math.min(overlay.height,(e.clientY-r.top)*overlay.height/r.height))};
 }
-overlay.onpointerdown=event=>{
-  if (!el('draw-parts').checked || !edgeMap || savingPhoto || activeStroke || strokes.length>=4 || event.button!==0) return;
-  overlay.setPointerCapture(event.pointerId);
-  activeStroke={pointer:event.pointerId,points:[]};addPoint(event);updateDrawing();
+function nearestLine(point) {
+  let hit=-1,limit=7*overlay.width/overlay.getBoundingClientRect().width;
+  paths.forEach((path,id)=>{
+    for(let i=1;i<path.length;i++){
+      const dist=segmentDistance(point,path[i-1],path[i]);
+      if(dist<limit){limit=dist;hit=id;}
+    }
+  });
+  return hit;
+}
+function crossesBox(a,b,start,end){
+  let enter=0,exit=1;
+  for(const axis of ['x','y']){
+    const low=Math.min(start[axis],end[axis]),high=Math.max(start[axis],end[axis]);
+    const d=b[axis]-a[axis];
+    if(!d){if(a[axis]<low || a[axis]>high)return false;continue;}
+    const u=(low-a[axis])/d,v=(high-a[axis])/d;
+    enter=Math.max(enter,Math.min(u,v));exit=Math.min(exit,Math.max(u,v));
+  }
+  return enter<=exit;
+}
+overlay.onpointerdown=e=>{
+  if(!el('draw-parts').checked || !hasEdges || savingPhoto || activeStroke || e.button!==0)return;
+  overlay.setPointerCapture(e.pointerId);
+  const point=canvasPoint(e);
+  activeStroke={pointer:e.pointerId,start:point,end:point};hovered=-1;updateDrawing();
 };
-overlay.onpointermove=event=>{
-  if (activeStroke?.pointer!==event.pointerId) return;
-  addPoint(event);updateDrawing();
+overlay.onpointermove=e=>{
+  const point=canvasPoint(e);
+  if(activeStroke){if(activeStroke.pointer!==e.pointerId)return;activeStroke.end=point;}
+  else {const next=nearestLine(point);if(next===hovered)return;hovered=next;}
+  updateDrawing();
 };
-overlay.onpointerup=event=>{
-  if (activeStroke?.pointer!==event.pointerId) return;
-  addPoint(event);
-  if (activeStroke.points.length>1) strokes.push(activeStroke.points);
+overlay.onpointerleave=()=>{hovered=-1;updateDrawing();};
+overlay.onpointerup=e=>{
+  if(activeStroke?.pointer!==e.pointerId)return;
+  const start=activeStroke.start,end=canvasPoint(e),part=Number(el('active-part').value);
+  const scale=overlay.width/overlay.getBoundingClientRect().width;
+  if(Math.hypot(start.x-end.x,start.y-end.y)<4*scale){
+    const hit=nearestLine(end);if(hit>=0)owners[hit]=part;
+  }else{
+    paths.forEach((path,id)=>{
+      if(path.some((b,i)=>i>0 && crossesBox(path[i-1],b,start,end)))owners[id]=part;
+    });
+  }
   activeStroke=null;updateDrawing();
 };
-overlay.onpointercancel=overlay.onlostpointercapture=event=>{
-  if (activeStroke?.pointer===event.pointerId) {activeStroke=null;updateDrawing();}
+overlay.onpointercancel=overlay.onlostpointercapture=e=>{
+  if(activeStroke?.pointer===e.pointerId){activeStroke=null;updateDrawing();}
 };
-el('draw-parts').onchange=()=>{activeStroke=null;updateDrawing();};
-el('undo-part').onclick=()=>{strokes.pop();updateDrawing();};
-el('clear-parts').onclick=()=>{strokes=[];updateDrawing();};
+el('draw-parts').onchange=()=>{activeStroke=null;hovered=-1;updateDrawing();};
+el('active-part').onchange=updateDrawing;
+el('clear-part').onclick=()=>{const part=Number(el('active-part').value);owners=owners.map(v=>v===part?-1:v);updateDrawing();};
+el('clear-parts').onclick=()=>{owners.fill(-1);updateDrawing();};
 el('photo-file').onchange=loadPhoto;
-el('threshold').oninput=el('photo-width').onchange=()=>{
+el('photo-width').onchange=renderOutline;
+el('threshold').oninput=()=>{
+  el('threshold-value').textContent=el('threshold').value;
   paintOutline();
-  photoStatus.textContent=edgeMap && !hasEdges?'No edges at this threshold. Lower it or draw stepped parts.':'';
+  photoStatus.textContent=edgeMap && !hasEdges?'No lines at this threshold. Try a lower value.':'';
+};
+for(const id of ['details-mode','outline-mode'])el(id).onclick=()=>{
+  const next=id==='outline-mode';
+  if(next===silhouette)return;
+  silhouette=next;
+  el('outline-mode').setAttribute('aria-pressed',String(next));
+  el('details-mode').setAttribute('aria-pressed',String(!next));
+  el('threshold').oninput();
 };
 el('photo-alpha').oninput=()=>{
   outline.style.opacity=el('photo-alpha').value;
@@ -175,10 +223,20 @@ async function savePhoto(event) {
   if (!title) {photoStatus.textContent='Enter an assignment title.';return;}
   const db=queueClient;
   if (!db && config) {photoStatus.textContent='Reconnect in Supabase Settings before saving.';return;}
-  const stepped=el('draw-parts').checked && strokes.length>0;
+  const stepped=el('draw-parts').checked;
+  const groups=[[],[],[],[]];
+  if(stepped){
+    paths.forEach((path,i)=>{
+      if(owners[i]>=0)groups[owners[i]].push(path.map(p=>({x:p.x/outline.width,y:p.y/outline.height})));
+    });
+    while(groups.length && !groups.at(-1).length)groups.pop();
+    if(!groups.length || groups.some(group=>!group.length)){
+      photoStatus.textContent='Assign lines to consecutive parts starting with Part 1.';return;
+    }
+  }
   if (!stepped && !hasEdges) return;
   const payload={patient_code:code,title,clinical_framework:stepped?'Custom Stepped Guide':'ART Photo Outline',
-    template_type:stepped?'stepped':'image',parts_json:stepped?strokes:[],image_url:null,
+    template_type:stepped?'stepped':'image',parts_json:stepped?groups:[],image_url:null,
     guide_width:el('photo-width').value,default_opacity:Number(el('photo-alpha').value),
     is_active:true,status:'pending',doctor_note:el('photo-note').value.trim()};
   savingPhoto=writing=true;revision++;
