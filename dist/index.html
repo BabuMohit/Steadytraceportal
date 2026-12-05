@@ -25,7 +25,7 @@
     <fieldset id="photo-fields">
       <label>Title<input id="photo-title" value="Custom Photo Outline" required></label>
       <label>Photo <small>· JPG or PNG</small><input id="photo-file" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" required></label>
-      <div><strong>Detail Mode</strong><div class="mode-buttons" role="group" aria-label="Detail Mode"><button type="button" id="outline-mode" aria-pressed="true">Outline + Key Landmarks</button><button type="button" id="details-mode" aria-pressed="false">Keep Interior Details</button><button type="button" id="diagram-mode" aria-pressed="false">Clean Diagram</button></div></div><label>Detail Threshold <output id="threshold-value">110</output><input id="threshold" type="range" min="10" max="600" value="110"></label>
+      <div><strong>Detail Mode</strong><div class="mode-buttons" role="group" aria-label="Detail Mode"><button type="button" id="details-mode" aria-pressed="true">Keep All Details</button><button type="button" id="outline-mode" aria-pressed="false">Outline Only</button><button type="button" id="diagram-mode" aria-pressed="false">Clean Diagram</button></div></div><label>Detail Threshold <output id="threshold-value">10</output><input id="threshold" type="range" min="10" max="600" value="10"></label>
       <label>Line Thickness<select id="photo-width"><option value="wide">Wide</option><option value="medium" selected>Medium</option><option value="fine">Fine</option></select></label>
       <label>Opacity <output id="photo-alpha-value">0.80</output><input type="range" id="photo-alpha" min="0.2" max="1" step="0.01" value="0.8"></label>
       <label>Doctor Note <small>(optional)</small><textarea id="photo-note" rows="2"></textarea></label>

@@ -6,7 +6,7 @@ const photoStatus = el('photo-status');
 let edgeMap = null;
 let paths = [], selections = [];
 let pin = null, lastArc = null;
-let detailMode = "outline-mode", hovered = -1;
+let detailMode = "details-mode", hovered = -1;
 let activeStroke = null;
 let fileVersion = 0;
 let hasEdges = false;
@@ -123,6 +123,8 @@ function updateDrawing() {
 }
 async function loadPhoto() {
   const version=++fileVersion;
+  setDetailMode('details-mode');
+  el('threshold').value=el('threshold').defaultValue;
   edgeMap=null;activeStroke=null;
   el('photo-placeholder').hidden=false;
   el('draw-parts').checked=false;
@@ -224,10 +226,13 @@ el('threshold').oninput=()=>{
   photoStatus.textContent=edgeMap && !hasEdges?'No lines at this threshold. Try a lower value.':'';
 };
 const detailButtons=['details-mode','outline-mode','diagram-mode'];
-for(const id of detailButtons)el(id).onclick=()=>{
-  if(id===detailMode)return;
+function setDetailMode(id){
   detailMode=id;
   for(const button of detailButtons)el(button).setAttribute('aria-pressed',String(button===id));
+}
+for(const id of detailButtons)el(id).onclick=()=>{
+  if(id===detailMode)return;
+  setDetailMode(id);
   el('threshold').oninput();
 };
 el('photo-alpha').oninput=()=>{
