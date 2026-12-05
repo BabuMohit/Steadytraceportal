@@ -4,8 +4,9 @@ const outline = el('outline');
 const overlay = el('strokes');
 const photoStatus = el('photo-status');
 let edgeMap = null;
-let paths = [], owners = [];
-let silhouette = false, hovered = -1;
+let paths = [], selections = [];
+let pin = null, lastArc = null;
+let detailMode = "outline-mode", hovered = -1;
 let activeStroke = null;
 let fileVersion = 0;
 let hasEdges = false;
@@ -76,8 +77,8 @@ function renderOutline() {
 function paintOutline() {
   const threshold=el('threshold');
   const level=(Number(threshold.value)-Number(threshold.min))/(Number(threshold.max)-Number(threshold.min));
-  paths=edgeMap?extractLines(edgeMap,outline.width,outline.height,level,silhouette):[];
-  owners=paths.map(()=>-1);hovered=-1;activeStroke=null;
+  paths=edgeMap?extractLines(edgeMap,outline.width,outline.height,level,detailMode):[];
+  selections=[];pin=null;lastArc=null;hovered=-1;activeStroke=null;
   hasEdges=paths.length>0;
   el('threshold-value').textContent=threshold.value;
   renderOutline();
@@ -89,20 +90,30 @@ function updateDrawing() {
   overlay.classList.toggle('drawing',drawing && hasEdges && !savingPhoto);
   el('drawing-tools').hidden=!drawing;
   el('active-part').disabled=savingPhoto;
-  el('clear-part').disabled=savingPhoto || !owners.includes(selected);
-  el('clear-parts').disabled=savingPhoto || !owners.some(v=>v>=0);
+  el('clear-part').disabled=savingPhoto || !selections.some(s=>s.part===selected);
+  el('clear-parts').disabled=savingPhoto || !selections.length;
   el('draw-parts').disabled=!edgeMap || savingPhoto;
-  el('photo-save').disabled=savingPhoto || !!activeStroke || !hasEdges || (drawing && !owners.some(v=>v>=0));
-  const count=owners.filter(v=>v===selected).length;
+  el('photo-save').disabled=savingPhoto || !!activeStroke || !!pin || !hasEdges || (drawing && !selections.length);
+  el('cancel-pin').hidden=!pin;
+  el('flip-arc').hidden=!lastArc;
+  el('flip-arc').disabled=savingPhoto;
+  el('selection-mode').disabled=savingPhoto;
+  const count=selections.filter(s=>s.part===selected).length;
   el('part-status').textContent='Part '+(selected+1)+' · '+count+' selected '+(count===1?'line':'lines');
   el('active-part').style.color=partColors[selected];
   const ctx=overlay.getContext('2d');
   ctx.clearRect(0,0,overlay.width,overlay.height);
   if(!drawing)return;
   paths.forEach((path,i)=>{
-    if(owners[i]>=0)strokePath(ctx,path,partColors[owners[i]],4);
+
     if(i===hovered)strokePath(ctx,path,'rgba(25,65,78,.55)',7);
   });
+  for(const record of selections)strokePath(ctx,assignmentCurve(record),partColors[record.part],6);
+  if(pin){
+    const p=pointAt(paths[pin.id],pin.position);
+    ctx.fillStyle=partColors[selected];ctx.beginPath();ctx.arc(p.x,p.y,13,0,2*Math.PI);ctx.fill();
+    ctx.fillStyle='white';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 17px sans-serif';ctx.fillText('A',p.x,p.y);
+  }
   if(activeStroke){
     const {start,end}=activeStroke;
     ctx.fillStyle='rgba(27,83,72,.10)';ctx.strokeStyle='#235c50';ctx.lineWidth=2;
@@ -179,10 +190,15 @@ overlay.onpointerup=e=>{
   const start=activeStroke.start,end=canvasPoint(e),part=Number(el('active-part').value);
   const scale=overlay.width/overlay.getBoundingClientRect().width;
   if(Math.hypot(start.x-end.x,start.y-end.y)<4*scale){
-    const hit=nearestLine(end);if(hit>=0)owners[hit]=part;
+    let hit=nearestLine(end);
+    if(el('selection-mode').value==='slice'){
+      if(pin && snapPosition(paths[pin.id],end).distance<=7*scale)hit=pin.id;
+      sliceClick(hit,end,part);
+    }else if(hit>=0){resetSlice();paintRanges(hit,part,[[0,paths[hit].length-1]]);}
   }else{
+    resetSlice();
     paths.forEach((path,id)=>{
-      if(path.some((b,i)=>i>0 && crossesBox(path[i-1],b,start,end)))owners[id]=part;
+      if(path.some((b,i)=>i>0 && crossesBox(path[i-1],b,start,end)))paintRanges(id,part,[[0,path.length-1]]);
     });
   }
   activeStroke=null;updateDrawing();
@@ -190,10 +206,16 @@ overlay.onpointerup=e=>{
 overlay.onpointercancel=overlay.onlostpointercapture=e=>{
   if(activeStroke?.pointer===e.pointerId){activeStroke=null;updateDrawing();}
 };
-el('draw-parts').onchange=()=>{activeStroke=null;hovered=-1;updateDrawing();};
-el('active-part').onchange=updateDrawing;
-el('clear-part').onclick=()=>{const part=Number(el('active-part').value);owners=owners.map(v=>v===part?-1:v);updateDrawing();};
-el('clear-parts').onclick=()=>{owners.fill(-1);updateDrawing();};
+function resetSlice(){pin=null;lastArc=null;photoStatus.textContent='';}
+el('draw-parts').onchange=()=>{resetSlice();activeStroke=null;hovered=-1;el('selection-mode').value='slice';updateDrawing();};
+el('active-part').onchange=el('selection-mode').onchange=el('cancel-pin').onclick=()=>{resetSlice();updateDrawing();};
+el('flip-arc').onclick=()=>{
+  if(!lastArc || savingPhoto)return;
+  lastArc.index=1-lastArc.index;selections=lastArc.before;
+  paintRanges(lastArc.id,lastArc.part,lastArc.choices[lastArc.index]);updateDrawing();
+};
+el('clear-part').onclick=()=>{resetSlice();selections=selections.filter(s=>s.part!==Number(el('active-part').value));updateDrawing();};
+el('clear-parts').onclick=()=>{resetSlice();selections=[];updateDrawing();};
 el('photo-file').onchange=loadPhoto;
 el('photo-width').onchange=renderOutline;
 el('threshold').oninput=()=>{
@@ -201,12 +223,11 @@ el('threshold').oninput=()=>{
   paintOutline();
   photoStatus.textContent=edgeMap && !hasEdges?'No lines at this threshold. Try a lower value.':'';
 };
-for(const id of ['details-mode','outline-mode'])el(id).onclick=()=>{
-  const next=id==='outline-mode';
-  if(next===silhouette)return;
-  silhouette=next;
-  el('outline-mode').setAttribute('aria-pressed',String(next));
-  el('details-mode').setAttribute('aria-pressed',String(!next));
+const detailButtons=['details-mode','outline-mode','diagram-mode'];
+for(const id of detailButtons)el(id).onclick=()=>{
+  if(id===detailMode)return;
+  detailMode=id;
+  for(const button of detailButtons)el(button).setAttribute('aria-pressed',String(button===id));
   el('threshold').oninput();
 };
 el('photo-alpha').oninput=()=>{
@@ -218,7 +239,7 @@ el('photo-alpha').oninput();
 async function savePhoto(event) {
   event.preventDefault();
   if (writing) {photoStatus.textContent='Another queue change is saving. Try again in a moment.';return;}
-  if (!edgeMap || activeStroke) return;
+  if (!edgeMap || activeStroke || pin) return;
   const title=el('photo-title').value.trim();
   if (!title) {photoStatus.textContent='Enter an assignment title.';return;}
   const db=queueClient;
@@ -226,9 +247,9 @@ async function savePhoto(event) {
   const stepped=el('draw-parts').checked;
   const groups=[[],[],[],[]];
   if(stepped){
-    paths.forEach((path,i)=>{
-      if(owners[i]>=0)groups[owners[i]].push(path.map(p=>({x:p.x/outline.width,y:p.y/outline.height})));
-    });
+    for(const record of selections){
+      groups[record.part].push(assignmentCurve(record).map(p=>({x:p.x/outline.width,y:p.y/outline.height})));
+    }
     while(groups.length && !groups.at(-1).length)groups.pop();
     if(!groups.length || groups.some(group=>!group.length)){
       photoStatus.textContent='Assign lines to consecutive parts starting with Part 1.';return;

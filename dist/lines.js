@@ -134,9 +134,78 @@ function traceLines(mask,w,minLength,silhouette) {
   }
   return paths;
 }
-function extractLines(gray,w,h,level,silhouette) {
-  let mask=inkMask(gray,w,h,level);
-  if(silhouette)mask=outerContour(mask,w,h);
+function mixPoint(a,b,t) {
+  return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};
+}
+function isLoop(path) {
+  return path[0].x===path.at(-1).x && path[0].y===path.at(-1).y;
+}
+function soften(path) {
+  const loop=isLoop(path);
+  let points=simplifyPath(path,2.2);
+  if(loop && points.length<4)points=path;
+  for(let pass=0;pass<2;pass++){
+    const next=loop?[]:[points[0]];
+    for(let i=1;i<points.length;i++){
+      next.push(mixPoint(points[i-1],points[i],0.25),mixPoint(points[i-1],points[i],0.75));
+    }
+    next.push(loop?next[0]:points.at(-1));
+    points=next;
+  }
+  return points;
+}
+function loopStats(path) {
+  let twiceArea=0,length=0;
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i];
+    twiceArea+=a.x*b.y-a.y*b.x;
+    length+=Math.hypot(b.x-a.x,b.y-a.y);
+  }
+  const area=Math.abs(twiceArea)/2;
+  return {path,area,compactness:4*Math.PI*area/(length*length||1)};
+}
+function insideLoop(p,loop) {
+  let inside=false;
+  for(let i=1;i<loop.length;i++){
+    const a=loop[i-1],b=loop[i];
+    if((a.y>p.y)!==(b.y>p.y) && p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+  }
+  return inside;
+}
+function outlines(mask,w,h,minLength) {
+  const boundary=outerContour(mask,w,h);
+  thinInk(boundary,w);
+  return traceLines(boundary,w,minLength,true);
+}
+function landmarkLines(mask,w,h,level) {
+  const boundaries=outlines(mask,w,h,15);
+  const main=boundaries.filter(isLoop).map(loopStats).sort((a,b)=>b.area-a.area)[0];
+  if(!main)return boundaries;
+  // Discard ink connected to the object's outer stroke. Isolated filled eyes
+  // and enclosed rims then have their own measurable external perimeters.
+  const interior=mask.slice(),stack=[];
+  for(const path of boundaries)for(const p of path){
+    const x=Math.floor(p.x),y=Math.floor(p.y);
+    for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+      const i=(y+dy)*w+x+dx;
+      if(interior[i]){interior[i]=0;stack.push(i);}
+    }
+  }
+  const offsets=[1,-1,w,-w,w-1,w+1,-w-1,-w+1];
+  while(stack.length){
+    const i=stack.pop();
+    for(const d of offsets)if(interior[i+d]){interior[i+d]=0;stack.push(i+d);}
+  }
+  const candidates=outlines(interior,w,h,12).filter(isLoop).map(loopStats)
+    .filter(c=>c.area>=16+55*level && c.area<main.area*.55 && c.compactness>.28 && insideLoop(c.path[0],main.path));
+  candidates.sort((a,b)=>b.compactness-a.compactness);
+  return [main.path,...candidates.slice(0,3).map(c=>c.path)];
+}
+function extractLines(gray,w,h,level,mode) {
+  const diagram=mode==='diagram-mode';
+  const mask=diagram?Uint8Array.from(gray,v=>Number(v<195-100*level)):inkMask(gray,w,h,level);
+  if(mode==='outline-mode')return landmarkLines(mask,w,h,level).map(soften);
   thinInk(mask,w);
-  return traceLines(mask,w,15+Math.round(65*level*level),silhouette);
+  const minLength=diagram?12+18*level:18+135*level**1.5;
+  return traceLines(mask,w,minLength,false).map(soften);
 }
