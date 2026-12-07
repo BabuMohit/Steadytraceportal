@@ -26,6 +26,7 @@ async function fetchAssignments(db) {
 function queueMessage(message) { el('queue-status').textContent = message; }
 function activateQueue(client,data) {
   queueClient = client;
+  window.dispatchEvent(new Event('steadytrace-project'));
   revision++;
   display(data,'Supabase connected');
   queueRows = data.assignments;
