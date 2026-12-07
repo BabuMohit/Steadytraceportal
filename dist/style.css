@@ -52,3 +52,6 @@
 @media(max-width:650px){#photo-panel{grid-template-columns:1fr;padding:18px}.composer .photo-preview{grid-row:auto}.tabs{gap:16px;padding:0 18px}}
 .mode-buttons{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.mode-buttons [aria-pressed=true]{background:#205a4d;color:white}
 #drawing-tools label{display:flex;align-items:center;gap:6px}#drawing-tools select{width:auto;margin:0}#select-help,#part-status{width:100%;text-align:center;font-size:.88rem}
+rest-break-selector { display:grid;gap:8px }
+rest-break-selector label[hidden] { display:none }
+.row-controls rest-break-selector input { max-width:6rem;margin:0;padding:6px }

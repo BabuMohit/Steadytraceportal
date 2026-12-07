@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#103e39"><title>SteadyTrace Clinician</title><link rel="stylesheet" href="style.css"><script defer src="queue.js"></script><script defer src="app.js"></script><script defer src="frameworks.js"></script><script defer src="lines.js"></script><script defer src="slicing.js"></script><script defer src="photo.js"></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#103e39"><title>SteadyTrace Clinician</title><link rel="stylesheet" href="style.css"><script defer src="rest-break.js"></script><script defer src="queue.js"></script><script defer src="app.js"></script><script defer src="frameworks.js"></script><script defer src="lines.js"></script><script defer src="slicing.js"></script><script defer src="photo.js"></script></head>
 <body><header><nav><a class="brand" href="#overview"><span class="logo" aria-hidden="true">∿</span> SteadyTrace <small>Clinician</small></a><button id="settings"><span aria-hidden="true">⚙</span> Supabase Settings</button></nav></header>
 <main id="overview"><div class="intro"><div><small class="kicker">CLINICIAN WORKSPACE</small><h1>Patient overview</h1></div><span class="source" id="source">Fictional sample data</span></div>
 <section class="profile"><canvas id="trace" aria-hidden="true"></canvas><div class="profileBody"><small class="kicker">DEMO PROFILE CARD</small><h2 id="name">Rajesh Kumar</h2><div class="meta"><code>rajesh-01</code><span id="age"></span></div><p id="condition"></p></div></section>
@@ -15,6 +15,7 @@
       <label>Number of Parts<select id="part-count"><option>2</option><option selected>3</option><option>4</option></select></label>
       <label>Guide Width<select id="new-width"><option value="wide">Wide</option><option value="medium">Medium</option><option value="fine">Fine</option></select></label>
       <label class="full">Opacity <output id="new-opacity-value">0.80</output><input type="range" id="new-opacity" min="0.2" max="1" step="0.01" value="0.8"></label>
+      <rest-break-selector class="full" id="framework-break"></rest-break-selector>
       <label class="full">Doctor Note <small>(optional)</small><textarea id="new-note" rows="2"></textarea></label>
       <div class="full"><button class="primary" type="submit">Add Assignment</button></div>
     </fieldset>
@@ -28,6 +29,7 @@
       <div><strong>Detail Mode</strong><div class="mode-buttons" role="group" aria-label="Detail Mode"><button type="button" id="details-mode" aria-pressed="true">Keep All Details</button><button type="button" id="outline-mode" aria-pressed="false">Outline Only</button><button type="button" id="diagram-mode" aria-pressed="false">Clean Diagram</button></div></div><label>Detail Threshold <output id="threshold-value">10</output><input id="threshold" type="range" min="10" max="600" value="10"></label>
       <label>Line Thickness<select id="photo-width"><option value="wide">Wide</option><option value="medium" selected>Medium</option><option value="fine">Fine</option></select></label>
       <label>Opacity <output id="photo-alpha-value">0.80</output><input type="range" id="photo-alpha" min="0.2" max="1" step="0.01" value="0.8"></label>
+      <rest-break-selector id="photo-break"></rest-break-selector>
       <label>Doctor Note <small>(optional)</small><textarea id="photo-note" rows="2"></textarea></label>
       <div><button class="primary" type="submit" id="photo-save" disabled>Save &amp; Push to Glasses</button></div>
       <p id="photo-status" role="status"></p>

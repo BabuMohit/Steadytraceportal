@@ -1,5 +1,5 @@
 'use strict';
-const assignmentFields = 'id,step_order,title,clinical_framework,template_type,doctor_note,status,is_active,guide_width,default_opacity,image_url';
+const assignmentFields = 'id,step_order,title,clinical_framework,template_type,doctor_note,status,is_active,guide_width,default_opacity,image_url,break_seconds';
 const demoQueue = [
   {id:'a',step_order:1,title:'Wide arc warm-up',clinical_framework:'Guided motor practice',template_type:'stepped',doctor_note:'Follow each arc at a comfortable pace.',status:'completed',is_active:true,guide_width:'wide',default_opacity:0.8},
   {id:'b',step_order:2,title:'Leaf outline tracing',clinical_framework:'Visual–motor coordination',template_type:'image',doctor_note:'Trace the leaf outline, pausing at the tip.',status:'in_progress',is_active:true,guide_width:'medium',default_opacity:0.7},
@@ -38,14 +38,18 @@ function drawQueue() {
     const card = document.createElement('article');
     card.className = 'assignment';
     card.dataset.id = row.id;
-    card.innerHTML = `<div class="assignment-heading"><span class="step"></span><h3></h3><span class="badge template"></span><span class="badge state"></span></div>
+    card.innerHTML = `<div class="assignment-heading"><span class="step"></span><h3></h3><span class="badge template"></span><span class="badge rest"></span><span class="badge state"></span></div>
       <p class="framework"></p><p class="note"></p>
       <div class="row-controls"><div class="moves"><button data-action="up">Move Up</button><button data-action="down">Move Down</button></div>
       <label><input type="checkbox" data-field="is_active"> Active Today</label>
       <label>Guide Width <select data-field="guide_width"><option value="wide">Wide</option><option value="medium">Medium</option><option value="fine">Fine</option></select></label>
       <label>Opacity <input type="range" data-field="default_opacity" min="0.2" max="1" step="0.01"><output></output></label>
+      <rest-break-selector data-field="break_seconds"></rest-break-selector>
       <button class="delete" data-action="delete">Delete</button></div>`;
     const find = selector=>card.querySelector(selector);
+    const seconds = row.break_seconds ?? 0;
+    find('.rest').textContent = 'Rest: '+seconds+'s';
+    find('rest-break-selector').setAttribute('seconds',String(seconds));
     find('.step').textContent = '#'+row.step_order;
     if (row.template_type === 'image' && row.image_url) {
       const thumb = document.createElement('img');
@@ -64,7 +68,7 @@ function drawQueue() {
     find('[data-action=up]').disabled = index === 0;
     find('[data-action=down]').disabled = index === queueRows.length-1;
     find('[type=checkbox]').checked = row.is_active;
-    find('select').value = row.guide_width;
+    find('[data-field=guide_width]').value = row.guide_width;
     find('[type=range]').value = row.default_opacity ?? 1;
     find('output').textContent = find('[type=range]').value;
     return card;

@@ -264,7 +264,7 @@ async function savePhoto(event) {
   const payload={patient_code:code,title,clinical_framework:stepped?'Custom Stepped Guide':'ART Photo Outline',
     template_type:stepped?'stepped':'image',parts_json:stepped?groups:[],image_url:null,
     guide_width:el('photo-width').value,default_opacity:Number(el('photo-alpha').value),
-    is_active:true,status:'pending',doctor_note:el('photo-note').value.trim()};
+    is_active:true,status:'pending',break_seconds:el('photo-break').value,doctor_note:el('photo-note').value.trim()};
   savingPhoto=writing=true;revision++;
   el('settings').disabled=el('photo-fields').disabled=true;updateDrawing();
   photoStatus.textContent='Saving guide…';

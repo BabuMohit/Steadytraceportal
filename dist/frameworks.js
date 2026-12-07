@@ -88,7 +88,7 @@ async function prescribe(event) {
   const framework = el('preset').value;
   const payload = {patient_code:code,title:framework,clinical_framework:framework,template_type:'stepped',
     parts_json:selectedParts(),guide_width:el('new-width').value,default_opacity:Number(el('new-opacity').value),
-    doctor_note:el('new-note').value.trim(),status:'pending',is_active:true};
+    break_seconds:el('framework-break').value,doctor_note:el('new-note').value.trim(),status:'pending',is_active:true};
   writing = true;
   revision++;
   el('prescription-fields').disabled = true;
