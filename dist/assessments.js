@@ -45,6 +45,9 @@
     revision++;drafts.clear();pending.clear();logs=[];notes.clear();initialized=false;
     if(visible)showView(true);
   });
+  el('refresh').addEventListener('click',()=>{
+    if(visible)loadMonth();
+  });
   function navigate(date) {
     selected=dateKey(date);
     if(date.getMonth()===month.getMonth() && date.getFullYear()===month.getFullYear()){
@@ -154,16 +157,20 @@
     const card=element('article','','review-row');
     const stamp=new Date(row.completed_at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
     card.append(element('h4',row.assignment_title),element('p',stamp+' · '+(row.parts_completed??'—')+' parts completed · '+duration(row.duration_seconds)+' · '+(row.replays_used??0)+' replays'),badge(row.mood));
-    if(row.snapshot_url && /^https?:\/\//i.test(row.snapshot_url)){
+    const snapshotUrl=typeof row.snapshot_url==='string'?row.snapshot_url.trim():'';
+    const allowedSnapshot=/^https:\/\//i.test(snapshotUrl) ||
+      /^data:image\/(?:jpeg|png|svg\+xml);base64,[a-z0-9+/]+=*$/i.test(snapshotUrl);
+    if(snapshotUrl && allowedSnapshot){
       const button=element('button','','snapshot-frame');button.setAttribute('aria-label','Zoom canvas snapshot for '+row.assignment_title);
       const img=document.createElement('img');img.alt='Drawing for '+row.assignment_title;img.loading='lazy';
       img.onerror=()=>button.replaceWith(element('p','Canvas snapshot could not be loaded.','snapshot-empty'));
-      img.src=row.snapshot_url;button.append(img);card.append(button);
+      img.src=snapshotUrl;button.append(img);card.append(button);
       button.onclick=()=>{
         el('snapshot-title').textContent=row.assignment_title+' · Canvas snapshot';
-        el('zoom-image').src=row.snapshot_url;el('snapshot-modal').showModal();
+        el('zoom-image').src=snapshotUrl;el('snapshot-modal').showModal();
       };
-    }else card.append(element('p','No canvas snapshot for this seeded entry','snapshot-empty'));
+    }else if(!snapshotUrl)card.append(element('p','No canvas snapshot captured','snapshot-empty'));
+    else card.append(element('p','Canvas snapshot URL is not supported.','snapshot-empty'));
     card.append(editor(row));
     return card;
   }
